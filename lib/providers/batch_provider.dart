@@ -230,6 +230,39 @@ class BatchProvider extends ChangeNotifier {
     }
   }
 
+  /// Update batch weight (only allowed when status is Waiting)
+  Future<bool> updateBatchWeight(int id, double newWeightKg) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final updated = await _batchService.updateBatch(
+        id,
+        {'OliveWeightKg': newWeightKg},
+      );
+
+      if (updated != null) {
+        final index = _batches.indexWhere((b) => b.id == id);
+        if (index >= 0) {
+          _batches[index] = updated;
+        }
+        if (_selectedBatch?.id == id) {
+          await loadBatchDetail(id);
+        }
+      }
+
+      _isLoading = false;
+      notifyListeners();
+      return updated != null;
+    } catch (e) {
+      _errorMessage = e.toString();
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
   /// Clear selected batch
   void clearSelectedBatch() {
     _selectedBatch = null;

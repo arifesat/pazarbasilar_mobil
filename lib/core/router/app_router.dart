@@ -10,6 +10,9 @@ import '../../screens/batches/batch_detail_screen.dart';
 import '../../screens/batches/batch_create_screen.dart';
 import '../../screens/scanner/barcode_scanner_screen.dart';
 import '../../screens/production/production_list_screen.dart';
+import '../../screens/production/production_create_screen.dart';
+import '../../screens/production/production_detail_screen.dart';
+import '../../screens/production/production_complete_screen.dart';
 
 /// Application router configuration
 class AppRouter {
@@ -107,6 +110,31 @@ class AppRouter {
           path: '/production',
           name: 'production',
           builder: (context, state) => const ProductionListScreen(),
+          routes: [
+            GoRoute(
+              path: 'create',
+              name: 'production-create',
+              builder: (context, state) => const ProductionCreateScreen(),
+            ),
+            GoRoute(
+              path: ':id',
+              name: 'production-detail',
+              builder: (context, state) {
+                final id = int.parse(state.pathParameters['id']!);
+                return ProductionDetailScreen(productionId: id);
+              },
+              routes: [
+                GoRoute(
+                  path: 'complete',
+                  name: 'production-complete',
+                  builder: (context, state) {
+                    final id = int.parse(state.pathParameters['id']!);
+                    return ProductionCompleteScreen(productionId: id);
+                  },
+                ),
+              ],
+            ),
+          ],
         ),
       ],
       errorBuilder: (context, state) => Scaffold(

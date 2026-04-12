@@ -5,6 +5,7 @@ import 'providers/auth_provider.dart';
 import 'providers/customer_provider.dart';
 import 'providers/batch_provider.dart';
 import 'providers/production_provider.dart';
+import 'providers/payment_provider.dart';
 import 'data/services/api_service.dart';
 
 void main() {
@@ -37,6 +38,10 @@ class PazarbasilarApp extends StatelessWidget {
         ChangeNotifierProxyProvider<ApiService, ProductionProvider>(
           create: (context) => ProductionProvider(context.read<ApiService>()),
           update: (context, api, previous) => previous ?? ProductionProvider(api),
+        ),
+        ChangeNotifierProxyProvider<ApiService, PaymentProvider>(
+          create: (context) => PaymentProvider(context.read<ApiService>()),
+          update: (context, api, previous) => previous ?? PaymentProvider(api),
         ),
       ],
       child: const App(),

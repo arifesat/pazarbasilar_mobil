@@ -10,6 +10,7 @@ import '../../widgets/common/empty_state_widget.dart';
 import '../../widgets/status_badge.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/constants/app_constants.dart';
+import '../payments/payment_create_sheet.dart';
 
 /// Batch detail screen with status history
 class BatchDetailScreen extends StatefulWidget {
@@ -45,25 +46,122 @@ class _BatchDetailScreenState extends State<BatchDetailScreen> {
     await context.read<BatchProvider>().loadBatchDetail(widget.batchId);
   }
 
-  void _showStatusUpdateDialog() {
-    final provider = context.read<BatchProvider>();
-    final batch = provider.selectedBatch;
+  void _showPaymentSheet() {
+    final batch = context.read<BatchProvider>().selectedBatch;
     if (batch == null) return;
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (context) => _StatusUpdateSheet(
+      useSafeArea: true,
+      builder: (ctx) => PaymentCreateSheet(
+        oliveBatchId: batch.id,
+        oliveWeightKg: batch.oliveWeightKg,
+        oilProducedLiters: batch.oilProducedLiters,
+        customerName: batch.customerName,
+      ),
+    );
+  }
+
+  void _showAddOliveDialog() {
+    final provider = context.read<BatchProvider>();
+    final batch = provider.selectedBatch;
+    if (batch == null) return;
+
+    final addKgController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Zeytin Ekle'),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Mevcut miktar: ${batch.oliveWeightKg.toStringAsFixed(1)} kg',
+                style: Theme.of(ctx).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: addKgController,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Eklenecek miktar (kg)',
+                  suffixText: 'kg',
+                ),
+                validator: (v) {
+                  if (v == null || v.isEmpty) return 'Miktar giriniz';
+                  final val = double.tryParse(v.replaceAll(',', '.'));
+                  if (val == null || val <= 0) return 'Geçerli bir miktar giriniz';
+                  return null;
+                },
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('İptal'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              if (!formKey.currentState!.validate()) return;
+              final added = double.parse(
+                addKgController.text.replaceAll(',', '.'),
+              );
+              final newTotal = batch.oliveWeightKg + added;
+              Navigator.pop(ctx);
+              final errorColor = Theme.of(context).colorScheme.error;
+              final success = await provider.updateBatchWeight(
+                widget.batchId,
+                newTotal,
+              );
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      success
+                          ? '${added.toStringAsFixed(1)} kg eklendi. Yeni toplam: ${newTotal.toStringAsFixed(1)} kg'
+                          : 'Güncelleme başarısız: ${provider.errorMessage ?? ''}',
+                    ),
+                    backgroundColor: success ? null : errorColor,
+                  ),
+                );
+              }
+            },
+            child: const Text('Ekle'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showStatusUpdateDialog() {
+    final provider = context.read<BatchProvider>();
+    final batch = provider.selectedBatch;
+    if (batch == null) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => _StatusUpdateSheet(
         currentStatus: batch.status,
         onStatusSelected: (newStatus, notes) async {
-          Navigator.pop(context);
+          Navigator.pop(sheetContext);
           final success = await provider.updateBatchStatus(
             widget.batchId,
             newStatus,
             notes: notes,
           );
           if (success && mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
+            messenger.showSnackBar(
               const SnackBar(content: Text('Durum güncellendi')),
             );
           }
@@ -81,6 +179,22 @@ class _BatchDetailScreenState extends State<BatchDetailScreen> {
       appBar: AppBar(
         title: const Text('Parti Detayı'),
         actions: [
+          Consumer<BatchProvider>(
+            builder: (context, provider, _) {
+              final batch = provider.selectedBatch;
+              final canPay = batch != null &&
+                  !batch.hasPayment &&
+                  (batch.status == 2 || batch.status == 3); // Completed or ReadyForDelivery
+              if (canPay) {
+                return TextButton.icon(
+                  onPressed: _showPaymentSheet,
+                  icon: const Icon(Icons.payments_outlined),
+                  label: const Text('Ödeme Yap'),
+                );
+              }
+              return const SizedBox.shrink();
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.edit_outlined),
             tooltip: 'Durum Güncelle',
@@ -259,10 +373,37 @@ class _BatchDetailScreenState extends State<BatchDetailScreen> {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _showStatusUpdateDialog,
-        icon: const Icon(Icons.update),
-        label: const Text('Durumu Güncelle'),
+      floatingActionButton: Consumer<BatchProvider>(
+        builder: (context, provider, _) {
+          final isWaiting = provider.selectedBatch?.status == 0;
+          if (isWaiting) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                FloatingActionButton.small(
+                  heroTag: 'add_olive',
+                  onPressed: _showAddOliveDialog,
+                  tooltip: 'Zeytin Ekle',
+                  child: const Icon(Icons.add),
+                ),
+                const SizedBox(height: 8),
+                FloatingActionButton.extended(
+                  heroTag: 'update_status',
+                  onPressed: _showStatusUpdateDialog,
+                  icon: const Icon(Icons.update),
+                  label: const Text('Durumu Güncelle'),
+                ),
+              ],
+            );
+          }
+          return FloatingActionButton.extended(
+            heroTag: 'update_status',
+            onPressed: _showStatusUpdateDialog,
+            icon: const Icon(Icons.update),
+            label: const Text('Durumu Güncelle'),
+          );
+        },
       ),
     );
   }

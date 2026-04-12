@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../providers/production_provider.dart';
@@ -60,7 +61,7 @@ class _ProductionListScreenState extends State<ProductionListScreen> {
           return RefreshIndicator(
             onRefresh: _loadData,
             child: ListView.builder(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.fromLTRB(0, 8, 0, 80),
               itemCount: productions.length,
               itemBuilder: (context, index) {
                 final production = productions[index];
@@ -69,6 +70,11 @@ class _ProductionListScreenState extends State<ProductionListScreen> {
             ),
           );
         },
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => context.push('/production/create'),
+        icon: const Icon(Icons.add),
+        label: const Text('Üretim Başlat'),
       ),
     );
   }
@@ -87,135 +93,148 @@ class _ProductionCard extends StatelessWidget {
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header row
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => context.push('/production/${production.id}'),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header row
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.factory_outlined,
+                        size: 20,
+                        color: theme.colorScheme.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        production.productionNumber,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                  StatusBadge(
+                    status: production.status,
+                    isProduction: true,
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 12),
+
+              // Date
+              Row(
+                children: [
+                  Icon(
+                    Icons.calendar_today_outlined,
+                    size: 18,
+                    color: theme.colorScheme.outline,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    dateFormat.format(production.productionDate),
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                  const Spacer(),
+                  Icon(
+                    Icons.chevron_right,
+                    size: 20,
+                    color: theme.colorScheme.outline,
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 12),
+
+              // Stats row
+              Row(
+                children: [
+                  Expanded(
+                    child: _StatItem(
+                      icon: Icons.scale,
+                      label: 'Zeytin',
+                      value: '${production.totalOliveKg.toStringAsFixed(0)} kg',
+                      color: Colors.green,
+                    ),
+                  ),
+                  Expanded(
+                    child: _StatItem(
+                      icon: Icons.water_drop,
+                      label: 'Yağ',
+                      value:
+                          '${production.totalOilLiters.toStringAsFixed(1)} L',
+                      color: Colors.amber,
+                    ),
+                  ),
+                  Expanded(
+                    child: _StatItem(
+                      icon: Icons.trending_up,
+                      label: 'Verim',
+                      value:
+                          '%${production.yieldPercentage.toStringAsFixed(1)}',
+                      color: statusColor,
+                    ),
+                  ),
+                ],
+              ),
+
+              // Item count
+              if (production.itemCount > 0) ...[
+                const SizedBox(height: 8),
                 Row(
                   children: [
                     Icon(
-                      Icons.factory_outlined,
-                      size: 20,
-                      color: theme.colorScheme.primary,
+                      Icons.inventory_2_outlined,
+                      size: 16,
+                      color: theme.colorScheme.outline,
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 4),
                     Text(
-                      production.productionNumber,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
+                      '${production.itemCount} parti işlendi',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
                 ),
-                StatusBadge(
-                  status: production.status,
-                  isProduction: true,
-                ),
               ],
-            ),
 
-            const SizedBox(height: 12),
-
-            // Date
-            Row(
-              children: [
-                Icon(
-                  Icons.calendar_today_outlined,
-                  size: 18,
-                  color: theme.colorScheme.outline,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  dateFormat.format(production.productionDate),
-                  style: theme.textTheme.bodyMedium,
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 12),
-
-            // Stats row
-            Row(
-              children: [
-                Expanded(
-                  child: _StatItem(
-                    icon: Icons.scale,
-                    label: 'Zeytin',
-                    value: '${production.totalOliveKg.toStringAsFixed(0)} kg',
-                    color: Colors.green,
-                  ),
-                ),
-                Expanded(
-                  child: _StatItem(
-                    icon: Icons.water_drop,
-                    label: 'Yağ',
-                    value: '${production.totalOilLiters.toStringAsFixed(1)} L',
-                    color: Colors.amber,
-                  ),
-                ),
-                Expanded(
-                  child: _StatItem(
-                    icon: Icons.trending_up,
-                    label: 'Verim',
-                    value: '%${production.yieldPercentage.toStringAsFixed(1)}',
-                    color: statusColor,
-                  ),
-                ),
-              ],
-            ),
-
-            // Item count
-            if (production.itemCount > 0) ...[
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Icon(
-                    Icons.inventory_2_outlined,
-                    size: 16,
-                    color: theme.colorScheme.outline,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    '${production.itemCount} parti işlendi',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+              // Notes
+              if (production.notes != null &&
+                  production.notes!.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.notes_outlined,
+                      size: 16,
+                      color: theme.colorScheme.outline,
                     ),
-                  ),
-                ],
-              ),
-            ],
-
-            // Notes
-            if (production.notes != null && production.notes!.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Icon(
-                    Icons.notes_outlined,
-                    size: 16,
-                    color: theme.colorScheme.outline,
-                  ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      production.notes!,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontStyle: FontStyle.italic,
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        production.notes!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontStyle: FontStyle.italic,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

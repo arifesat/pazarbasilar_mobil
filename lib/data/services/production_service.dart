@@ -103,6 +103,56 @@ class ProductionService {
     }
   }
 
+  /// Create a new production batch (start production)
+  Future<ProductionBatch?> createProduction({
+    required List<int> oliveBatchIds,
+    DateTime? productionDate,
+    String? notes,
+  }) async {
+    try {
+      final response = await _apiService.post(
+        ApiConstants.production,
+        data: {
+          'OliveBatchIds': oliveBatchIds,
+          'ProductionDate': productionDate?.toIso8601String(),
+          'Notes': notes,
+        },
+      );
+
+      if (response.statusCode == 200 && response.data != null) {
+        return ProductionBatch.fromJson(response.data);
+      }
+      return null;
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
+  /// Complete a production batch (enter total oil produced)
+  Future<ProductionBatch?> completeProduction(
+    int id, {
+    required double totalOilLiters,
+    String? notes,
+  }) async {
+    try {
+      final response = await _apiService.post(
+        ApiConstants.productionComplete(id),
+        data: {
+          'TotalOilLiters': totalOilLiters,
+          'Notes': notes,
+          'ItemResults': [],
+        },
+      );
+
+      if (response.statusCode == 200 && response.data != null) {
+        return ProductionBatch.fromJson(response.data);
+      }
+      return null;
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
   /// Get dashboard data
   Future<Dashboard?> getDashboard() async {
     try {
