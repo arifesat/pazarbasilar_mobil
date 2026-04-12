@@ -4,6 +4,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
 import '../../providers/batch_provider.dart';
 import '../../widgets/common/loading_widget.dart';
+import '../../widgets/common/app_back_handler.dart';
 
 /// Barcode scanner screen
 class BarcodeScannerScreen extends StatefulWidget {
@@ -65,7 +66,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
     if (mounted) {
       if (batch != null) {
         // Navigate to batch detail
-        context.go('/batches/${batch.id}');
+        context.pushReplacement('/batches/${batch.id}');
       } else {
         // Show not found dialog
         _showNotFoundDialog(code);
@@ -144,40 +145,42 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
     final theme = Theme.of(context);
 
     if (!_hasPermission) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Barkod Tara')),
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.camera_alt_outlined, size: 64),
-              const SizedBox(height: 16),
-              const Text('Kamera izni gerekli'),
-              const SizedBox(height: 8),
-              const Text(
-                'Barkod taramak için kamera iznine ihtiyacımız var',
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: () {
-                  // Try to request permission again
-                  setState(() {
-                    _hasPermission = true;
-                  });
-                  _initializeScanner();
-                },
-                child: const Text('İzin Ver'),
-              ),
-            ],
+      return AppBackHandler(
+        child: Scaffold(
+          appBar: AppBar(title: const Text('Barkod Tara')),
+          body: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.camera_alt_outlined, size: 64),
+                const SizedBox(height: 16),
+                const Text('Kamera izni gerekli'),
+                const SizedBox(height: 8),
+                const Text(
+                  'Barkod taramak için kamera iznine ihtiyacımız var',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 24),
+                FilledButton(
+                  onPressed: () {
+                    setState(() {
+                      _hasPermission = true;
+                    });
+                    _initializeScanner();
+                  },
+                  child: const Text('İzin Ver'),
+                ),
+              ],
+            ),
           ),
         ),
       );
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Barkod Tara'),
+    return AppBackHandler(
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Barkod Tara'),
         actions: [
           IconButton(
             icon: const Icon(Icons.flash_on),
@@ -302,6 +305,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

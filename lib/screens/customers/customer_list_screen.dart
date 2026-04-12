@@ -5,6 +5,7 @@ import '../../providers/customer_provider.dart';
 import '../../widgets/common/loading_widget.dart';
 import '../../widgets/common/error_widget.dart';
 import '../../widgets/common/empty_state_widget.dart';
+import '../../widgets/common/app_back_handler.dart';
 import '../../widgets/customer_card.dart';
 
 /// Customer list screen
@@ -47,8 +48,9 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
+    return AppBackHandler(
+      child: Scaffold(
+        appBar: AppBar(
         title: _isSearching
             ? TextField(
                 controller: _searchController,
@@ -114,6 +116,7 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
             ),
           );
         },
+      ),
       ),
     );
   }

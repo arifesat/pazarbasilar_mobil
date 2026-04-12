@@ -6,6 +6,7 @@ import '../../providers/customer_provider.dart';
 import '../../widgets/common/loading_widget.dart';
 import '../../widgets/common/error_widget.dart';
 import '../../widgets/common/empty_state_widget.dart';
+import '../../widgets/common/app_back_handler.dart';
 import '../../widgets/batch_card.dart';
 
 /// Customer detail screen
@@ -48,9 +49,10 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     final theme = Theme.of(context);
     final currencyFormat = NumberFormat.currency(locale: 'tr_TR', symbol: '₺');
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Müşteri Detay'),
+    return AppBackHandler(
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Müşteri Detay'),
         actions: [
           IconButton(
             icon: const Icon(Icons.add_box_outlined),
@@ -249,6 +251,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
             ),
           );
         },
+      ),
       ),
     );
   }

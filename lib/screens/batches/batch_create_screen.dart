@@ -7,6 +7,7 @@ import '../../data/models/customer.dart';
 import '../../data/models/olive_batch.dart';
 import '../../core/utils/validators.dart';
 import '../../widgets/common/loading_widget.dart';
+import '../../widgets/common/app_back_handler.dart';
 
 /// Batch create screen
 class BatchCreateScreen extends StatefulWidget {
@@ -128,7 +129,7 @@ class _BatchCreateScreenState extends State<BatchCreateScreen> {
             backgroundColor: Colors.green,
           ),
         );
-        context.go('/batches/${result.id}');
+        context.pushReplacement('/batches/${result.id}');
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -145,10 +146,11 @@ class _BatchCreateScreenState extends State<BatchCreateScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Yeni Teslimat'),
-      ),
+    return AppBackHandler(
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Yeni Teslimat'),
+        ),
       body: LoadingOverlay(
         isLoading: _isSubmitting,
         message: 'Kaydediliyor...',
@@ -395,6 +397,7 @@ class _BatchCreateScreenState extends State<BatchCreateScreen> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

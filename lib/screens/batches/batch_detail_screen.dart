@@ -7,6 +7,7 @@ import '../../data/models/olive_batch.dart';
 import '../../widgets/common/loading_widget.dart';
 import '../../widgets/common/error_widget.dart';
 import '../../widgets/common/empty_state_widget.dart';
+import '../../widgets/common/app_back_handler.dart';
 import '../../widgets/status_badge.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/constants/app_constants.dart';
@@ -175,9 +176,10 @@ class _BatchDetailScreenState extends State<BatchDetailScreen> {
     final theme = Theme.of(context);
     final dateFormat = DateFormat('dd.MM.yyyy HH:mm');
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Parti Detayı'),
+    return AppBackHandler(
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Parti Detayı'),
         actions: [
           Consumer<BatchProvider>(
             builder: (context, provider, _) {
@@ -405,6 +407,7 @@ class _BatchDetailScreenState extends State<BatchDetailScreen> {
           );
         },
       ),
+      ),
     );
   }
 
@@ -618,7 +621,7 @@ class _BatchDetailScreenState extends State<BatchDetailScreen> {
             ),
           ],
         );
-      },
+        },
     );
   }
 }

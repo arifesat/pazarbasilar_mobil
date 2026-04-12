@@ -6,6 +6,7 @@ import '../../providers/production_provider.dart';
 import '../../data/models/dashboard.dart';
 import '../../widgets/common/loading_widget.dart';
 import '../../widgets/common/error_widget.dart';
+import '../../widgets/common/app_back_handler.dart';
 import '../../widgets/batch_card.dart';
 
 /// Dashboard screen - main home screen
@@ -31,9 +32,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Pazarbasilar'),
+    return AppBackHandler(
+      isDashboard: true,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Pazarbasilar'),
         actions: [
           IconButton(
             icon: const Icon(Icons.qr_code_scanner),
@@ -173,6 +176,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ],
       ),
+    ),
     );
   }
 

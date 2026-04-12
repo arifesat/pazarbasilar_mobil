@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../providers/production_provider.dart';
 import '../../widgets/common/loading_widget.dart';
+import '../../widgets/common/app_back_handler.dart';
 
 /// Screen for starting a new production batch
 class ProductionCreateScreen extends StatefulWidget {
@@ -58,7 +59,7 @@ class _ProductionCreateScreenState extends State<ProductionCreateScreen> {
           backgroundColor: Colors.green,
         ),
       );
-      context.go('/production/${production.id}');
+      context.pushReplacement('/production/${production.id}');
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -76,10 +77,11 @@ class _ProductionCreateScreenState extends State<ProductionCreateScreen> {
     final theme = Theme.of(context);
     final dateFormat = DateFormat('dd.MM.yyyy');
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Üretim Başlat'),
-      ),
+    return AppBackHandler(
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Üretim Başlat'),
+        ),
       body: Consumer<ProductionProvider>(
         builder: (context, provider, _) {
           if (provider.isLoading && provider.waitingBatches.isEmpty) {
@@ -322,6 +324,7 @@ class _ProductionCreateScreenState extends State<ProductionCreateScreen> {
             ],
           );
         },
+      ),
       ),
     );
   }

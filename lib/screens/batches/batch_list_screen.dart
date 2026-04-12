@@ -5,6 +5,7 @@ import '../../providers/batch_provider.dart';
 import '../../widgets/common/loading_widget.dart';
 import '../../widgets/common/error_widget.dart';
 import '../../widgets/common/empty_state_widget.dart';
+import '../../widgets/common/app_back_handler.dart';
 import '../../widgets/batch_card.dart';
 import '../../widgets/status_badge.dart';
 
@@ -48,8 +49,9 @@ class _BatchListScreenState extends State<BatchListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
+    return AppBackHandler(
+      child: Scaffold(
+        appBar: AppBar(
         title: _isSearching
             ? TextField(
                 controller: _searchController,
@@ -142,10 +144,11 @@ class _BatchListScreenState extends State<BatchListScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push('/batches/create'),
-        icon: const Icon(Icons.add),
-        label: const Text('Yeni Teslimat'),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: () => context.push('/batches/create'),
+          icon: const Icon(Icons.add),
+          label: const Text('Yeni Teslimat'),
+        ),
       ),
     );
   }

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../providers/production_provider.dart';
 import '../../widgets/common/loading_widget.dart';
 import '../../widgets/common/error_widget.dart';
+import '../../widgets/common/app_back_handler.dart';
 import '../../core/theme/app_theme.dart';
 import '../../widgets/status_badge.dart';
 
@@ -46,9 +47,10 @@ class _ProductionDetailScreenState extends State<ProductionDetailScreen> {
     final theme = Theme.of(context);
     final dateFormat = DateFormat('dd.MM.yyyy HH:mm');
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Consumer<ProductionProvider>(
+    return AppBackHandler(
+      child: Scaffold(
+        appBar: AppBar(
+          title: Consumer<ProductionProvider>(
           builder: (context, provider, _) => Text(
             provider.selectedProduction?.productionNumber ?? 'Üretim Detayı',
           ),
@@ -305,6 +307,7 @@ class _ProductionDetailScreenState extends State<ProductionDetailScreen> {
             ),
           );
         },
+      ),
       ),
     );
   }

@@ -7,6 +7,7 @@ import '../../data/models/production_batch.dart';
 import '../../widgets/common/loading_widget.dart';
 import '../../widgets/common/error_widget.dart';
 import '../../widgets/common/empty_state_widget.dart';
+import '../../widgets/common/app_back_handler.dart';
 import '../../widgets/status_badge.dart';
 import '../../core/theme/app_theme.dart';
 
@@ -31,10 +32,11 @@ class _ProductionListScreenState extends State<ProductionListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Üretim'),
-      ),
+    return AppBackHandler(
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Üretim'),
+        ),
       body: Consumer<ProductionProvider>(
         builder: (context, provider, _) {
           if (provider.isLoading && provider.productions.isEmpty) {
@@ -75,6 +77,7 @@ class _ProductionListScreenState extends State<ProductionListScreen> {
         onPressed: () => context.push('/production/create'),
         icon: const Icon(Icons.add),
         label: const Text('Üretim Başlat'),
+      ),
       ),
     );
   }

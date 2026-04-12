@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../providers/production_provider.dart';
+import '../../widgets/common/app_back_handler.dart';
 
 /// Screen for completing a production batch by entering total oil produced.
 /// Oil is distributed proportionally based on each batch's olive weight share.
@@ -86,10 +87,11 @@ class _ProductionCompleteScreenState extends State<ProductionCompleteScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Üretimi Tamamla'),
-      ),
+    return AppBackHandler(
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Üretimi Tamamla'),
+        ),
       body: Consumer<ProductionProvider>(
         builder: (context, provider, _) {
           final production = provider.selectedProduction;
@@ -308,6 +310,7 @@ class _ProductionCompleteScreenState extends State<ProductionCompleteScreen> {
             ),
           );
         },
+      ),
       ),
     );
   }
