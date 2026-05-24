@@ -277,21 +277,46 @@ class _AuthInterceptor extends Interceptor {
   }
 }
 
-/// API exception for handling errors
+/// API exception aligned with the backend's standard ErrorResponse envelope:
+///   { "Status": 400, "Title": "...", "Message": "...",
+///     "TraceId": "...", "Errors": { "Field": ["msg1","msg2"] } }
+///
+/// Older controllers used to return `{ "message": "..." }`; both shapes are
+/// parsed so existing endpoints keep working during the rollout.
 class ApiException implements Exception {
   final String message;
   final int? statusCode;
+  final String? title;
+  final String? traceId;
+
+  /// Per-field validation errors (FluentValidation / FAZ 7).
+  /// Empty when the failure isn't a 400 validation response.
+  final Map<String, List<String>> validationErrors;
+
   final dynamic data;
 
   ApiException({
     required this.message,
     this.statusCode,
+    this.title,
+    this.traceId,
+    Map<String, List<String>>? validationErrors,
     this.data,
-  });
+  }) : validationErrors = validationErrors ?? const {};
+
+  bool get hasValidationErrors => validationErrors.isNotEmpty;
+
+  /// All validation messages joined with newlines — handy for snackbars/dialogs.
+  String get validationSummary => validationErrors.entries
+      .map((e) => '${e.key}: ${e.value.join(', ')}')
+      .join('\n');
 
   factory ApiException.fromDioException(DioException e) {
     String message = 'Bir hata oluştu';
-    int? statusCode = e.response?.statusCode;
+    final int? statusCode = e.response?.statusCode;
+    String? title;
+    String? traceId;
+    Map<String, List<String>> errors = const {};
 
     switch (e.type) {
       case DioExceptionType.connectionTimeout:
@@ -303,18 +328,31 @@ class ApiException implements Exception {
         message = 'Sunucuya bağlanılamadı. Ağ bağlantınızı kontrol edin.';
         break;
       case DioExceptionType.badResponse:
-        if (e.response?.data != null) {
-          if (e.response!.data is Map) {
-            message = e.response!.data['message'] ??
-                e.response!.data['Message'] ??
-                e.response!.data['error'] ??
-                e.response!.data['Error'] ??
-                'Sunucu hatası: $statusCode';
-          } else {
-            message = 'Sunucu hatası: $statusCode';
+        // Generic fallback first; overwritten below if the body is a known shape.
+        message = 'Sunucu hatası: $statusCode';
+        final data = e.response?.data;
+        if (data is Map) {
+          // Try the new ErrorResponse (Pascal case) first, then the legacy shape.
+          message = (data['Message'] ??
+                  data['message'] ??
+                  data['ErrorMessage'] ??
+                  data['errorMessage'] ??
+                  data['error'] ??
+                  data['Error'] ??
+                  message)
+              .toString();
+          title = data['Title']?.toString() ?? data['title']?.toString();
+          traceId = data['TraceId']?.toString() ?? data['traceId']?.toString();
+
+          final rawErrors = data['Errors'] ?? data['errors'];
+          if (rawErrors is Map) {
+            errors = rawErrors.map((key, value) => MapEntry(
+                  key.toString(),
+                  (value is List)
+                      ? value.map((v) => v.toString()).toList()
+                      : [value.toString()],
+                ));
           }
-        } else {
-          message = 'Sunucu hatası: $statusCode';
         }
         break;
       case DioExceptionType.cancel:
@@ -327,10 +365,15 @@ class ApiException implements Exception {
     return ApiException(
       message: message,
       statusCode: statusCode,
+      title: title,
+      traceId: traceId,
+      validationErrors: errors,
       data: e.response?.data,
     );
   }
 
   @override
-  String toString() => message;
+  String toString() => hasValidationErrors
+      ? '$message\n$validationSummary'
+      : message;
 }

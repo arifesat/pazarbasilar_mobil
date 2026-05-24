@@ -18,6 +18,14 @@ import '../../screens/production/production_complete_screen.dart';
 class AppRouter {
   AppRouter._();
 
+  /// Routes that require the Admin role. Add new admin-only paths here to
+  /// have them automatically guarded by the redirect below.
+  /// Matched with .startsWith(), so '/users' covers '/users/42' too.
+  static const _adminOnlyPaths = <String>{
+    // '/users', // FAZ 13b: kullanıcı yönetimi ekranı geldiğinde aç
+    // '/reports/exports',
+  };
+
   static GoRouter router(AuthProvider authProvider) {
     return GoRouter(
       initialLocation: '/login',
@@ -34,6 +42,16 @@ class AppRouter {
         // If logged in and on login page, redirect to dashboard
         if (isLoggedIn && isLoggingIn) {
           return '/dashboard';
+        }
+
+        // Role-based guard: admin-only paths bounce non-admins to dashboard.
+        if (isLoggedIn && !authProvider.isAdmin) {
+          final blocked = _adminOnlyPaths.any(
+            (p) => state.matchedLocation.startsWith(p),
+          );
+          if (blocked) {
+            return '/dashboard';
+          }
         }
 
         return null;
