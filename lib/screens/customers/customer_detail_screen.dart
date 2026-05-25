@@ -30,14 +30,12 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   }
 
   @override
-  void dispose() {
-    // Clear selection when leaving
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        context.read<CustomerProvider>().clearSelectedCustomer();
-      }
-    });
-    super.dispose();
+  void deactivate() {
+    // Widget tree'den çıkarken — context hâlâ canlı. Eski dispose() içinde
+    // post-frame callback ile yapılıyordu; o noktada mounted=false olduğu
+    // için clear hiç çalışmıyordu (sessiz no-op).
+    context.read<CustomerProvider>().clearSelectedCustomer();
+    super.deactivate();
   }
 
   Future<void> _loadData() async {

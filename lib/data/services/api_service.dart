@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../core/constants/api_constants.dart';
@@ -216,10 +218,18 @@ class ApiService {
   }
 }
 
-/// Auth interceptor for adding token and handling 401 errors
+/// Auth interceptor for adding token and handling 401 errors.
+///
+/// Concurrency: if N requests fire in parallel and all get 401, the first one
+/// owns the refresh; the rest park on `_refreshCompleter` and proceed only
+/// after the refresh result is known. Without this all-but-one would be lost
+/// because the original code skipped the refresh branch when `_isRefreshing`
+/// was already true and just bubbled the 401 up.
 class _AuthInterceptor extends Interceptor {
   final ApiService _apiService;
-  bool _isRefreshing = false;
+
+  /// Non-null while a refresh is in flight. Other 401 victims `await` it.
+  Completer<bool>? _refreshCompleter;
 
   _AuthInterceptor(this._apiService);
 
@@ -245,35 +255,55 @@ class _AuthInterceptor extends Interceptor {
 
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) async {
-    // Handle 401 Unauthorized
-    if (err.response?.statusCode == 401 && !_isRefreshing) {
-      _isRefreshing = true;
-
-      // Try to refresh token
-      final success = await _apiService.refreshAccessToken();
-
-      _isRefreshing = false;
-
-      if (success) {
-        // Retry the original request with new token
-        try {
-          final token = await _apiService.getAccessToken();
-          final options = err.requestOptions;
-          options.headers['Authorization'] = 'Bearer $token';
-
-          final response = await _apiService.dio.fetch(options);
-          handler.resolve(response);
-          return;
-        } catch (e) {
-          // If retry fails, proceed with error
-        }
-      } else {
-        // Token refresh failed, trigger logout
-        _apiService.onAuthenticationFailed?.call();
-      }
+    if (err.response?.statusCode != 401) {
+      handler.next(err);
+      return;
     }
 
-    handler.next(err);
+    // Auth endpoints' own 401s are NOT refresh-recoverable.
+    final path = err.requestOptions.path;
+    if (path.contains('/auth/login') ||
+        path.contains('/auth/refresh') ||
+        path.contains('/auth/validate')) {
+      handler.next(err);
+      return;
+    }
+
+    // Either start the refresh or join the in-flight one.
+    bool refreshSucceeded;
+    if (_refreshCompleter == null) {
+      _refreshCompleter = Completer<bool>();
+      try {
+        refreshSucceeded = await _apiService.refreshAccessToken();
+        _refreshCompleter!.complete(refreshSucceeded);
+      } catch (e) {
+        _refreshCompleter!.complete(false);
+        refreshSucceeded = false;
+      } finally {
+        _refreshCompleter = null;
+      }
+    } else {
+      // Another request is already refreshing — wait for its result.
+      refreshSucceeded = await _refreshCompleter!.future;
+    }
+
+    if (!refreshSucceeded) {
+      _apiService.onAuthenticationFailed?.call();
+      handler.next(err);
+      return;
+    }
+
+    // Retry the original request with the (now-fresh) token.
+    try {
+      final token = await _apiService.getAccessToken();
+      final options = err.requestOptions;
+      options.headers['Authorization'] = 'Bearer $token';
+
+      final response = await _apiService.dio.fetch(options);
+      handler.resolve(response);
+    } catch (_) {
+      handler.next(err);
+    }
   }
 }
 

@@ -2,8 +2,13 @@
 class ApiConstants {
   ApiConstants._();
 
-  /// Default API base URL - change this for your local network
-  static const String defaultBaseUrl = 'http://192.168.1.100:5000';
+  /// Default API base URL.
+  /// - Android emulator → use 10.0.2.2 (host machine's loopback gateway)
+  /// - iOS simulator    → use 127.0.0.1 or localhost
+  /// - Physical device  → use your computer's LAN IP, e.g. 192.168.1.100
+  ///   (and make sure Windows Firewall allows TCP 5000 from LAN)
+  /// In-app override: AuthProvider.setApiUrl(...) saves to secure storage.
+  static const String defaultBaseUrl = 'http://10.0.2.2:5000';
 
   /// API version prefix
   static const String apiPrefix = '/api';

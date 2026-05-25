@@ -34,13 +34,13 @@ class _BatchDetailScreenState extends State<BatchDetailScreen> {
   }
 
   @override
-  void dispose() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        context.read<BatchProvider>().clearSelectedBatch();
-      }
-    });
-    super.dispose();
+  void deactivate() {
+    // Widget tree'den çıkarken — context hâlâ canlı, provider state'ini
+    // güvenle temizleyebiliriz. Eski kod dispose() içinde post-frame callback
+    // ile yapıyordu; dispose çağrıldığında mounted=false olduğu için clear
+    // hiç çalışmıyordu (sessiz no-op).
+    context.read<BatchProvider>().clearSelectedBatch();
+    super.deactivate();
   }
 
   Future<void> _loadData() async {
