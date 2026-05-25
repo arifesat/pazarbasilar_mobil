@@ -177,21 +177,25 @@ class ApiService {
     );
   }
 
-  /// Refresh the access token using refresh token
+  /// Refresh the access token using refresh token.
+  ///
+  /// Uses a *separate* Dio instance with no interceptors so a 401 from
+  /// /auth/refresh itself can't re-enter the AuthInterceptor and recurse.
+  /// Wrapped in try/finally so the underlying HttpClientAdapter is shut
+  /// down even if the request throws — previously the adapter (and its
+  /// socket pool) was leaked on every refresh attempt.
   Future<bool> refreshAccessToken() async {
     final refreshToken = await getRefreshToken();
     if (refreshToken == null) {
       return false;
     }
 
+    final refreshDio = Dio(BaseOptions(
+      baseUrl: _baseUrl,
+      connectTimeout: ApiConstants.connectTimeout,
+      receiveTimeout: ApiConstants.receiveTimeout,
+    ));
     try {
-      // Create a new Dio instance to avoid interceptor loop
-      final refreshDio = Dio(BaseOptions(
-        baseUrl: _baseUrl,
-        connectTimeout: ApiConstants.connectTimeout,
-        receiveTimeout: ApiConstants.receiveTimeout,
-      ));
-
       final response = await refreshDio.post(
         ApiConstants.refreshToken,
         data: {'RefreshToken': refreshToken},
@@ -214,6 +218,8 @@ class ApiService {
       return false;
     } catch (e) {
       return false;
+    } finally {
+      refreshDio.close(force: true);
     }
   }
 }
