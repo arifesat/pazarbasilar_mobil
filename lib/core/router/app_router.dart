@@ -13,6 +13,9 @@ import '../../screens/production/production_list_screen.dart';
 import '../../screens/production/production_create_screen.dart';
 import '../../screens/production/production_detail_screen.dart';
 import '../../screens/production/production_complete_screen.dart';
+import '../../screens/reports/yield_analysis_screen.dart';
+import '../../screens/reports/customer_report_screen.dart';
+import '../../screens/reports/payment_summary_screen.dart';
 
 /// Application router configuration
 class AppRouter {
@@ -121,6 +124,26 @@ class AppRouter {
           path: '/scanner',
           name: 'scanner',
           builder: (context, state) => const BarcodeScannerScreen(),
+        ),
+
+        // Reports
+        GoRoute(
+          path: '/reports/yield-analysis',
+          name: 'yield-analysis',
+          builder: (context, state) => const YieldAnalysisScreen(),
+        ),
+        GoRoute(
+          path: '/reports/customer/:id',
+          name: 'customer-report',
+          builder: (context, state) {
+            final id = int.parse(state.pathParameters['id']!);
+            return CustomerReportScreen(customerId: id);
+          },
+        ),
+        GoRoute(
+          path: '/reports/payment-summary',
+          name: 'payment-summary',
+          builder: (context, state) => const PaymentSummaryScreen(),
         ),
 
         // Production

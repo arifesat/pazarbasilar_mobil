@@ -19,22 +19,40 @@ class BatchListScreen extends StatefulWidget {
 
 class _BatchListScreenState extends State<BatchListScreen> {
   final _searchController = TextEditingController();
+  final _scrollController = ScrollController();
   bool _isSearching = false;
 
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     _loadData();
   }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
     super.dispose();
   }
 
   Future<void> _loadData() async {
-    await context.read<BatchProvider>().loadBatches();
+    // Switched from loadBatches() (returns the entire table) to the paged
+    // endpoint — keeps memory bounded as the dataset grows. Local filter
+    // (status chips, search) still runs client-side on whatever pages have
+    // been fetched so far; _onScroll fetches the next page on demand.
+    await context.read<BatchProvider>().loadBatchesPaged(reset: true);
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    // Trigger ~300px before the end so the spinner shows while the next
+    // page is in flight (smoother than waiting until pixel-perfect bottom).
+    if (position.pixels >= position.maxScrollExtent - 300) {
+      context.read<BatchProvider>().loadMoreBatches();
+    }
   }
 
   void _toggleSearch() {
@@ -42,7 +60,10 @@ class _BatchListScreenState extends State<BatchListScreen> {
       _isSearching = !_isSearching;
       if (!_isSearching) {
         _searchController.clear();
-        context.read<BatchProvider>().setSearchQuery('');
+        final provider = context.read<BatchProvider>();
+        provider.setSearchQuery('');
+        // Search'i kapatınca filtreyi temizleyip sayfa 1'i yeniden çek.
+        provider.loadBatchesPaged(reset: true);
       }
     });
   }
@@ -56,12 +77,18 @@ class _BatchListScreenState extends State<BatchListScreen> {
             ? TextField(
                 controller: _searchController,
                 autofocus: true,
+                textInputAction: TextInputAction.search,
                 decoration: const InputDecoration(
-                  hintText: 'Parti ara...',
+                  hintText: 'Parti ara... (Enter)',
                   border: InputBorder.none,
                 ),
                 onChanged: (value) {
+                  // Sadece state'i güncelle — her karakter sunucuya
+                  // çarpmasın. Reload sadece Enter / onSubmitted'da.
                   context.read<BatchProvider>().setSearchQuery(value);
+                },
+                onSubmitted: (_) {
+                  context.read<BatchProvider>().loadBatchesPaged(reset: true);
                 },
               )
             : const Text('Zeytin Partileri'),
@@ -125,12 +152,26 @@ class _BatchListScreenState extends State<BatchListScreen> {
                   );
                 }
 
+                // Extra trailing slot holds either the "loading next page"
+                // spinner or the "all loaded" hint, so the user always sees
+                // why scrolling stopped producing new rows.
+                final hasFooter = provider.hasMore || provider.isLoadingMore;
                 return RefreshIndicator(
                   onRefresh: _loadData,
                   child: ListView.builder(
+                    controller: _scrollController,
                     padding: const EdgeInsets.only(bottom: 80),
-                    itemCount: batches.length,
+                    itemCount: batches.length + (hasFooter ? 1 : 0),
                     itemBuilder: (context, index) {
+                      if (index >= batches.length) {
+                        if (provider.isLoadingMore) {
+                          return const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 16),
+                            child: Center(child: CircularProgressIndicator()),
+                          );
+                        }
+                        return const SizedBox.shrink();
+                      }
                       final batch = batches[index];
                       return BatchCard(
                         batch: batch,

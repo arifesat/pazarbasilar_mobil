@@ -32,6 +32,7 @@ class ApiConstants {
 
   /// Batch endpoints
   static const String batches = '$apiPrefix/batches';
+  static const String batchesPaged = '$batches/paged';
   static String batchDetail(int id) => '$batches/$id/detail';
   static String batchByBarcode(String barcode) => '$batches/barcode/$barcode';
   static String batchByNumber(String number) => '$batches/number/$number';

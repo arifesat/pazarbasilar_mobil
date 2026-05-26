@@ -15,34 +15,30 @@ class BatchProvider extends ChangeNotifier {
   int? _statusFilter;
   String _searchQuery = '';
 
+  // Paged-list state (used by batch_list_screen scroll-driven pagination).
+  // _batches is shared with the legacy load* methods so the UI keeps working
+  // with either source; _hasMore/_currentPage are only meaningful when the
+  // most recent fetch went through loadBatchesPaged.
+  int _currentPage = 0;
+  final int _pageSize = 20;
+  int _totalCount = 0;
+  bool _hasMore = false;
+  bool _isLoadingMore = false;
+
   BatchProvider(this._apiService) {
     _batchService = BatchService(_apiService);
   }
 
-  /// All batches
+  /// All batches currently loaded (already server-side filtered when
+  /// [loadBatchesPaged] is the source).
   List<OliveBatch> get batches => _batches;
 
-  /// Filtered batches
-  List<OliveBatch> get filteredBatches {
-    var result = _batches;
-
-    // Filter by status
-    if (_statusFilter != null) {
-      result = result.where((b) => b.status == _statusFilter).toList();
-    }
-
-    // Filter by search query
-    if (_searchQuery.isNotEmpty) {
-      final query = _searchQuery.toLowerCase();
-      result = result.where((b) {
-        return b.batchNumber.toLowerCase().contains(query) ||
-            b.customerName.toLowerCase().contains(query) ||
-            b.barcodeData.toLowerCase().contains(query);
-      }).toList();
-    }
-
-    return result;
-  }
+  /// Backwards-compatible alias for screens that still reference the old
+  /// client-side filter getter. After the paged-list refactor the server
+  /// applies the filter, so this just returns [batches]; the local where()
+  /// loop would have produced inconsistent pagination once the dataset
+  /// outgrew a single page.
+  List<OliveBatch> get filteredBatches => _batches;
 
   /// Selected batch detail
   OliveBatchDetail? get selectedBatch => _selectedBatch;
@@ -59,6 +55,19 @@ class BatchProvider extends ChangeNotifier {
   /// Search query
   String get searchQuery => _searchQuery;
 
+  /// True while the next page is being appended (distinct from the initial
+  /// load spinner so the UI can show a footer instead of replacing the list).
+  bool get isLoadingMore => _isLoadingMore;
+
+  /// More rows exist on the server than the client has fetched so far.
+  bool get hasMore => _hasMore;
+
+  /// Total rows that match the active filter on the server side.
+  int get totalCount => _totalCount;
+
+  /// Last page index successfully loaded; 0 means nothing fetched yet.
+  int get currentPage => _currentPage;
+
   /// Load all batches
   Future<void> loadBatches() async {
     _isLoading = true;
@@ -72,6 +81,66 @@ class BatchProvider extends ChangeNotifier {
     } catch (e) {
       _errorMessage = e.toString();
       _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Load first page of server-side paginated batch list. Replaces the
+  /// current list. Subsequent pages append via [loadMoreBatches]. The
+  /// status/search filters from this provider are forwarded to the server.
+  Future<void> loadBatchesPaged({bool reset = true}) async {
+    if (reset) {
+      _isLoading = true;
+      _currentPage = 0;
+      _hasMore = false;
+      _batches = [];
+    }
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final page = await _batchService.getBatchesPaged(
+        page: 1,
+        pageSize: _pageSize,
+        search: _searchQuery.isEmpty ? null : _searchQuery,
+        status: _statusFilter,
+      );
+      _batches = page.items;
+      _currentPage = page.page;
+      _totalCount = page.totalCount;
+      _hasMore = page.hasNext;
+      _isLoading = false;
+      notifyListeners();
+    } catch (e) {
+      _errorMessage = e.toString();
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Append the next page to the current list. No-op if no more rows or
+  /// a fetch is already in flight.
+  Future<void> loadMoreBatches() async {
+    if (_isLoadingMore || !_hasMore) return;
+    _isLoadingMore = true;
+    notifyListeners();
+
+    try {
+      final next = await _batchService.getBatchesPaged(
+        page: _currentPage + 1,
+        pageSize: _pageSize,
+        search: _searchQuery.isEmpty ? null : _searchQuery,
+        status: _statusFilter,
+      );
+      _batches = [..._batches, ...next.items];
+      _currentPage = next.page;
+      _totalCount = next.totalCount;
+      _hasMore = next.hasNext;
+      _isLoadingMore = false;
+      notifyListeners();
+    } catch (e) {
+      _errorMessage = e.toString();
+      _isLoadingMore = false;
       notifyListeners();
     }
   }
@@ -155,13 +224,19 @@ class BatchProvider extends ChangeNotifier {
     }
   }
 
-  /// Set status filter
+  /// Set status filter and re-fetch from page 1. Server-side filter keeps
+  /// pagination consistent — the previous local-only filter would silently
+  /// hide rows once the dataset spanned more than the first page.
   void setStatusFilter(int? status) {
     _statusFilter = status;
     notifyListeners();
+    // Fire-and-forget — the load itself calls notifyListeners on completion.
+    loadBatchesPaged(reset: true);
   }
 
-  /// Set search query
+  /// Set search query (local only — call [loadBatchesPaged] to apply).
+  /// Setter is decoupled from the network reload so the UI can debounce
+  /// keystrokes: bind onChanged to setSearchQuery, onSubmitted to a reload.
   void setSearchQuery(String query) {
     _searchQuery = query;
     notifyListeners();
@@ -172,6 +247,7 @@ class BatchProvider extends ChangeNotifier {
     _statusFilter = null;
     _searchQuery = '';
     notifyListeners();
+    loadBatchesPaged(reset: true);
   }
 
   /// Create new batch

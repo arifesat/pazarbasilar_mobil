@@ -181,24 +181,50 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildQuickActions(BuildContext context) {
-    return Row(
+    return Column(
       children: [
-        Expanded(
-          child: _QuickActionCard(
-            icon: Icons.qr_code_scanner,
-            label: 'Barkod Tara',
-            color: Colors.blue,
-            onTap: () => context.push('/scanner'),
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: _QuickActionCard(
+                icon: Icons.qr_code_scanner,
+                label: 'Barkod Tara',
+                color: Colors.blue,
+                onTap: () => context.push('/scanner'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _QuickActionCard(
+                icon: Icons.add_box_outlined,
+                label: 'Yeni Teslimat',
+                color: Colors.green,
+                onTap: () => context.push('/batches/create'),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _QuickActionCard(
-            icon: Icons.add_box_outlined,
-            label: 'Yeni Teslimat',
-            color: Colors.green,
-            onTap: () => context.push('/batches/create'),
-          ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: _QuickActionCard(
+                icon: Icons.analytics_outlined,
+                label: 'Verim Analizi',
+                color: Colors.purple,
+                onTap: () => context.push('/reports/yield-analysis'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _QuickActionCard(
+                icon: Icons.receipt_long,
+                label: 'Ödeme Özeti',
+                color: Colors.teal,
+                onTap: () => context.push('/reports/payment-summary'),
+              ),
+            ),
+          ],
         ),
       ],
     );

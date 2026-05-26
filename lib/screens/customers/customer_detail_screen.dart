@@ -53,6 +53,13 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
           title: const Text('Müşteri Detay'),
         actions: [
           IconButton(
+            icon: const Icon(Icons.assessment_outlined),
+            tooltip: 'Detaylı Rapor',
+            onPressed: () {
+              context.push('/reports/customer/${widget.customerId}');
+            },
+          ),
+          IconButton(
             icon: const Icon(Icons.add_box_outlined),
             tooltip: 'Yeni Teslimat',
             onPressed: () {
