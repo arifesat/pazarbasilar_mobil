@@ -78,25 +78,30 @@ class _PaymentCreateSheetState extends State<PaymentCreateSheet> {
 
     if (!mounted) return;
 
+    // Capture messenger BEFORE pop — after pop this widget's context is
+    // deactivated. Parent scaffold's messenger handle stays valid.
+    final messenger = ScaffoldMessenger.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
+
     if (result != null) {
       // Reload batch detail to show updated payment info
       await batchProvider.loadBatchDetail(widget.oliveBatchId);
-      if (mounted) {
-        Navigator.pop(context, true);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Ödeme kaydı oluşturuldu'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
+      if (!mounted) return;
+
+      Navigator.pop(context, true);
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Ödeme kaydı oluşturuldu'),
+          backgroundColor: Colors.green,
+        ),
+      );
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(
           content: Text(
             paymentProvider.errorMessage ?? 'Ödeme oluşturulamadı',
           ),
-          backgroundColor: Theme.of(context).colorScheme.error,
+          backgroundColor: errorColor,
         ),
       );
     }

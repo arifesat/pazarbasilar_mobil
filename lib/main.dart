@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'app.dart';
 import 'providers/auth_provider.dart';
@@ -8,8 +9,13 @@ import 'providers/production_provider.dart';
 import 'providers/payment_provider.dart';
 import 'data/services/api_service.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // intl 0.20+ requires per-locale data to be loaded before NumberFormat /
+  // DateFormat constructors are called with a non-default locale. The
+  // currency formatter "NumberFormat.currency(locale: 'tr_TR', symbol: '₺')"
+  // throws on first build otherwise.
+  await initializeDateFormatting('tr_TR');
   runApp(const PazarbasilarApp());
 }
 

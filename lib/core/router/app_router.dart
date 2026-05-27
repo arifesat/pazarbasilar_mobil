@@ -13,10 +13,21 @@ import '../../screens/production/production_list_screen.dart';
 import '../../screens/production/production_create_screen.dart';
 import '../../screens/production/production_detail_screen.dart';
 import '../../screens/production/production_complete_screen.dart';
+import '../../screens/reports/yield_analysis_screen.dart';
+import '../../screens/reports/customer_report_screen.dart';
+import '../../screens/reports/payment_summary_screen.dart';
 
 /// Application router configuration
 class AppRouter {
   AppRouter._();
+
+  /// Routes that require the Admin role. Add new admin-only paths here to
+  /// have them automatically guarded by the redirect below.
+  /// Matched with .startsWith(), so '/users' covers '/users/42' too.
+  static const _adminOnlyPaths = <String>{
+    // '/users', // FAZ 13b: kullanıcı yönetimi ekranı geldiğinde aç
+    // '/reports/exports',
+  };
 
   static GoRouter router(AuthProvider authProvider) {
     return GoRouter(
@@ -34,6 +45,16 @@ class AppRouter {
         // If logged in and on login page, redirect to dashboard
         if (isLoggedIn && isLoggingIn) {
           return '/dashboard';
+        }
+
+        // Role-based guard: admin-only paths bounce non-admins to dashboard.
+        if (isLoggedIn && !authProvider.isAdmin) {
+          final blocked = _adminOnlyPaths.any(
+            (p) => state.matchedLocation.startsWith(p),
+          );
+          if (blocked) {
+            return '/dashboard';
+          }
         }
 
         return null;
@@ -103,6 +124,26 @@ class AppRouter {
           path: '/scanner',
           name: 'scanner',
           builder: (context, state) => const BarcodeScannerScreen(),
+        ),
+
+        // Reports
+        GoRoute(
+          path: '/reports/yield-analysis',
+          name: 'yield-analysis',
+          builder: (context, state) => const YieldAnalysisScreen(),
+        ),
+        GoRoute(
+          path: '/reports/customer/:id',
+          name: 'customer-report',
+          builder: (context, state) {
+            final id = int.parse(state.pathParameters['id']!);
+            return CustomerReportScreen(customerId: id);
+          },
+        ),
+        GoRoute(
+          path: '/reports/payment-summary',
+          name: 'payment-summary',
+          builder: (context, state) => const PaymentSummaryScreen(),
         ),
 
         // Production

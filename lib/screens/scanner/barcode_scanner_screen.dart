@@ -15,10 +15,16 @@ class BarcodeScannerScreen extends StatefulWidget {
 }
 
 class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
+  // Minimum interval before the same code is accepted again. Prevents the
+  // scanner from firing 5–10 detections for one physical barcode in a single
+  // shake of the hand, and from re-triggering immediately after "Tekrar Tara".
+  static const Duration _scanCooldown = Duration(milliseconds: 1500);
+
   MobileScannerController? _controller;
   bool _isProcessing = false;
   bool _hasPermission = true;
   String? _lastScannedCode;
+  DateTime? _lastScanAt;
 
   @override
   void initState() {
@@ -50,11 +56,21 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
     final code = barcode.rawValue;
 
     if (code == null || code.isEmpty) return;
-    if (code == _lastScannedCode) return;
+
+    // Debounce: if the same code fires inside the cooldown window, ignore it.
+    // Different codes are accepted immediately so the user can scan two
+    // separate batches in quick succession.
+    final now = DateTime.now();
+    if (code == _lastScannedCode &&
+        _lastScanAt != null &&
+        now.difference(_lastScanAt!) < _scanCooldown) {
+      return;
+    }
 
     setState(() {
       _isProcessing = true;
       _lastScannedCode = code;
+      _lastScanAt = now;
     });
 
     // Stop scanning while processing
@@ -128,6 +144,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
     setState(() {
       _isProcessing = false;
       _lastScannedCode = null;
+      _lastScanAt = null; // cooldown reset — same code can be re-scanned
     });
     await _controller?.start();
   }

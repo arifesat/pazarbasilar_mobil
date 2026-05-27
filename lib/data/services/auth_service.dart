@@ -51,13 +51,23 @@ class AuthService {
     }
   }
 
-  /// Validate current token
+  /// Validate current token.
+  ///
+  /// Backend signature: POST /auth/validate, [AllowAnonymous],
+  /// [FromBody] string token. The token MUST go in the request body — Dio
+  /// JSON-encodes a raw String as `"..."`, which matches what
+  /// [FromBody] string expects. Previously this method sent no body, so the
+  /// model binder rejected the request with 400 and the catch silently
+  /// returned false, making every session restore fall through to refresh.
   Future<bool> validateToken() async {
     try {
       final token = await _apiService.getAccessToken();
       if (token == null) return false;
 
-      final response = await _apiService.post(ApiConstants.validateToken);
+      final response = await _apiService.post(
+        ApiConstants.validateToken,
+        data: token,
+      );
       return response.statusCode == 200;
     } catch (e) {
       return false;

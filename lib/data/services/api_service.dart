@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../core/constants/api_constants.dart';
@@ -175,21 +177,25 @@ class ApiService {
     );
   }
 
-  /// Refresh the access token using refresh token
+  /// Refresh the access token using refresh token.
+  ///
+  /// Uses a *separate* Dio instance with no interceptors so a 401 from
+  /// /auth/refresh itself can't re-enter the AuthInterceptor and recurse.
+  /// Wrapped in try/finally so the underlying HttpClientAdapter is shut
+  /// down even if the request throws — previously the adapter (and its
+  /// socket pool) was leaked on every refresh attempt.
   Future<bool> refreshAccessToken() async {
     final refreshToken = await getRefreshToken();
     if (refreshToken == null) {
       return false;
     }
 
+    final refreshDio = Dio(BaseOptions(
+      baseUrl: _baseUrl,
+      connectTimeout: ApiConstants.connectTimeout,
+      receiveTimeout: ApiConstants.receiveTimeout,
+    ));
     try {
-      // Create a new Dio instance to avoid interceptor loop
-      final refreshDio = Dio(BaseOptions(
-        baseUrl: _baseUrl,
-        connectTimeout: ApiConstants.connectTimeout,
-        receiveTimeout: ApiConstants.receiveTimeout,
-      ));
-
       final response = await refreshDio.post(
         ApiConstants.refreshToken,
         data: {'RefreshToken': refreshToken},
@@ -212,14 +218,24 @@ class ApiService {
       return false;
     } catch (e) {
       return false;
+    } finally {
+      refreshDio.close(force: true);
     }
   }
 }
 
-/// Auth interceptor for adding token and handling 401 errors
+/// Auth interceptor for adding token and handling 401 errors.
+///
+/// Concurrency: if N requests fire in parallel and all get 401, the first one
+/// owns the refresh; the rest park on `_refreshCompleter` and proceed only
+/// after the refresh result is known. Without this all-but-one would be lost
+/// because the original code skipped the refresh branch when `_isRefreshing`
+/// was already true and just bubbled the 401 up.
 class _AuthInterceptor extends Interceptor {
   final ApiService _apiService;
-  bool _isRefreshing = false;
+
+  /// Non-null while a refresh is in flight. Other 401 victims `await` it.
+  Completer<bool>? _refreshCompleter;
 
   _AuthInterceptor(this._apiService);
 
@@ -245,53 +261,98 @@ class _AuthInterceptor extends Interceptor {
 
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) async {
-    // Handle 401 Unauthorized
-    if (err.response?.statusCode == 401 && !_isRefreshing) {
-      _isRefreshing = true;
-
-      // Try to refresh token
-      final success = await _apiService.refreshAccessToken();
-
-      _isRefreshing = false;
-
-      if (success) {
-        // Retry the original request with new token
-        try {
-          final token = await _apiService.getAccessToken();
-          final options = err.requestOptions;
-          options.headers['Authorization'] = 'Bearer $token';
-
-          final response = await _apiService.dio.fetch(options);
-          handler.resolve(response);
-          return;
-        } catch (e) {
-          // If retry fails, proceed with error
-        }
-      } else {
-        // Token refresh failed, trigger logout
-        _apiService.onAuthenticationFailed?.call();
-      }
+    if (err.response?.statusCode != 401) {
+      handler.next(err);
+      return;
     }
 
-    handler.next(err);
+    // Auth endpoints' own 401s are NOT refresh-recoverable.
+    final path = err.requestOptions.path;
+    if (path.contains('/auth/login') ||
+        path.contains('/auth/refresh') ||
+        path.contains('/auth/validate')) {
+      handler.next(err);
+      return;
+    }
+
+    // Either start the refresh or join the in-flight one.
+    bool refreshSucceeded;
+    if (_refreshCompleter == null) {
+      _refreshCompleter = Completer<bool>();
+      try {
+        refreshSucceeded = await _apiService.refreshAccessToken();
+        _refreshCompleter!.complete(refreshSucceeded);
+      } catch (e) {
+        _refreshCompleter!.complete(false);
+        refreshSucceeded = false;
+      } finally {
+        _refreshCompleter = null;
+      }
+    } else {
+      // Another request is already refreshing — wait for its result.
+      refreshSucceeded = await _refreshCompleter!.future;
+    }
+
+    if (!refreshSucceeded) {
+      _apiService.onAuthenticationFailed?.call();
+      handler.next(err);
+      return;
+    }
+
+    // Retry the original request with the (now-fresh) token.
+    try {
+      final token = await _apiService.getAccessToken();
+      final options = err.requestOptions;
+      options.headers['Authorization'] = 'Bearer $token';
+
+      final response = await _apiService.dio.fetch(options);
+      handler.resolve(response);
+    } catch (_) {
+      handler.next(err);
+    }
   }
 }
 
-/// API exception for handling errors
+/// API exception aligned with the backend's standard ErrorResponse envelope:
+///   { "Status": 400, "Title": "...", "Message": "...",
+///     "TraceId": "...", "Errors": { "Field": ["msg1","msg2"] } }
+///
+/// Older controllers used to return `{ "message": "..." }`; both shapes are
+/// parsed so existing endpoints keep working during the rollout.
 class ApiException implements Exception {
   final String message;
   final int? statusCode;
+  final String? title;
+  final String? traceId;
+
+  /// Per-field validation errors (FluentValidation / FAZ 7).
+  /// Empty when the failure isn't a 400 validation response.
+  final Map<String, List<String>> validationErrors;
+
   final dynamic data;
 
   ApiException({
     required this.message,
     this.statusCode,
+    this.title,
+    this.traceId,
+    Map<String, List<String>>? validationErrors,
     this.data,
-  });
+  }) : validationErrors = validationErrors ?? const {};
+
+  bool get hasValidationErrors => validationErrors.isNotEmpty;
+
+  /// All validation messages joined with newlines — handy for snackbars/dialogs.
+  String get validationSummary => validationErrors.entries
+      .map((e) => '${e.key}: ${e.value.join(', ')}')
+      .join('\n');
 
   factory ApiException.fromDioException(DioException e) {
     String message = 'Bir hata oluştu';
-    int? statusCode = e.response?.statusCode;
+    final int? statusCode = e.response?.statusCode;
+    String? title;
+    String? traceId;
+    Map<String, List<String>> errors = const {};
 
     switch (e.type) {
       case DioExceptionType.connectionTimeout:
@@ -303,18 +364,31 @@ class ApiException implements Exception {
         message = 'Sunucuya bağlanılamadı. Ağ bağlantınızı kontrol edin.';
         break;
       case DioExceptionType.badResponse:
-        if (e.response?.data != null) {
-          if (e.response!.data is Map) {
-            message = e.response!.data['message'] ??
-                e.response!.data['Message'] ??
-                e.response!.data['error'] ??
-                e.response!.data['Error'] ??
-                'Sunucu hatası: $statusCode';
-          } else {
-            message = 'Sunucu hatası: $statusCode';
+        // Generic fallback first; overwritten below if the body is a known shape.
+        message = 'Sunucu hatası: $statusCode';
+        final data = e.response?.data;
+        if (data is Map) {
+          // Try the new ErrorResponse (Pascal case) first, then the legacy shape.
+          message = (data['Message'] ??
+                  data['message'] ??
+                  data['ErrorMessage'] ??
+                  data['errorMessage'] ??
+                  data['error'] ??
+                  data['Error'] ??
+                  message)
+              .toString();
+          title = data['Title']?.toString() ?? data['title']?.toString();
+          traceId = data['TraceId']?.toString() ?? data['traceId']?.toString();
+
+          final rawErrors = data['Errors'] ?? data['errors'];
+          if (rawErrors is Map) {
+            errors = rawErrors.map((key, value) => MapEntry(
+                  key.toString(),
+                  (value is List)
+                      ? value.map((v) => v.toString()).toList()
+                      : [value.toString()],
+                ));
           }
-        } else {
-          message = 'Sunucu hatası: $statusCode';
         }
         break;
       case DioExceptionType.cancel:
@@ -327,10 +401,15 @@ class ApiException implements Exception {
     return ApiException(
       message: message,
       statusCode: statusCode,
+      title: title,
+      traceId: traceId,
+      validationErrors: errors,
       data: e.response?.data,
     );
   }
 
   @override
-  String toString() => message;
+  String toString() => hasValidationErrors
+      ? '$message\n$validationSummary'
+      : message;
 }

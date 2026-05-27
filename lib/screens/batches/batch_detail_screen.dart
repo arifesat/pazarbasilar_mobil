@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../data/services/api_service.dart';
+import '../../data/services/report_download_service.dart';
+import '../../data/services/report_service.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/batch_provider.dart';
 import '../../data/models/olive_batch.dart';
 import '../../widgets/common/loading_widget.dart';
@@ -34,22 +38,54 @@ class _BatchDetailScreenState extends State<BatchDetailScreen> {
   }
 
   @override
-  void dispose() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        context.read<BatchProvider>().clearSelectedBatch();
-      }
-    });
-    super.dispose();
+  void deactivate() {
+    // Widget tree'den çıkarken — context hâlâ canlı, provider state'ini
+    // güvenle temizleyebiliriz. Eski kod dispose() içinde post-frame callback
+    // ile yapıyordu; dispose çağrıldığında mounted=false olduğu için clear
+    // hiç çalışmıyordu (sessiz no-op).
+    context.read<BatchProvider>().clearSelectedBatch();
+    super.deactivate();
   }
 
   Future<void> _loadData() async {
     await context.read<BatchProvider>().loadBatchDetail(widget.batchId);
   }
 
+  Future<void> _downloadReceiptPdf() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final batch = context.read<BatchProvider>().selectedBatch;
+    if (batch == null) return;
+
+    messenger.showSnackBar(const SnackBar(content: Text('PDF hazırlanıyor...')));
+    try {
+      final reportService = ReportService(context.read<ApiService>());
+      final bytes = await reportService.downloadBatchReceiptPdf(batch.id);
+      if (bytes == null) {
+        messenger.showSnackBar(const SnackBar(content: Text('PDF üretilemedi.')));
+        return;
+      }
+      await ReportDownloadService.saveAndShare(
+        bytes: bytes,
+        fileName: 'kabul-fisi-${batch.batchNumber}.pdf',
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('PDF indirme hatası: $e')));
+    }
+  }
+
   void _showPaymentSheet() {
     final batch = context.read<BatchProvider>().selectedBatch;
     if (batch == null) return;
+
+    // Defense-in-depth: UI hides the button for non-Admin already, but if
+    // the role changes between login and now (token refresh, role bump),
+    // bail out with a SnackBar instead of opening a sheet that will 403.
+    if (!context.read<AuthProvider>().isAdmin) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Ödeme oluşturma yetkisi yalnızca Admin kullanıcılar içindir.')),
+      );
+      return;
+    }
 
     showModalBottomSheet(
       context: context,
@@ -181,12 +217,22 @@ class _BatchDetailScreenState extends State<BatchDetailScreen> {
         appBar: AppBar(
           title: const Text('Parti Detayı'),
         actions: [
-          Consumer<BatchProvider>(
-            builder: (context, provider, _) {
+          IconButton(
+            icon: const Icon(Icons.picture_as_pdf_outlined),
+            tooltip: 'Kabul Fişi PDF',
+            onPressed: _downloadReceiptPdf,
+          ),
+          // Payment endpoints require Admin role on the backend
+          // ([Authorize(Roles="Admin")] on PaymentsController). Hiding the
+          // button for non-Admin users avoids the "tap → fill form → 403"
+          // dead end. _showPaymentSheet does a defensive re-check.
+          Consumer2<BatchProvider, AuthProvider>(
+            builder: (context, provider, auth, _) {
               final batch = provider.selectedBatch;
               final canPay = batch != null &&
                   !batch.hasPayment &&
-                  (batch.status == 2 || batch.status == 3); // Completed or ReadyForDelivery
+                  (batch.status == 2 || batch.status == 3) && // Completed or ReadyForDelivery
+                  auth.isAdmin;
               if (canPay) {
                 return TextButton.icon(
                   onPressed: _showPaymentSheet,

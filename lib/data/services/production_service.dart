@@ -68,24 +68,6 @@ class ProductionService {
     }
   }
 
-  /// Get productions by date
-  Future<List<ProductionBatch>> getProductionsByDate(DateTime date) async {
-    try {
-      final dateStr =
-          '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-      final response =
-          await _apiService.get(ApiConstants.productionByDate(dateStr));
-
-      if (response.statusCode == 200 && response.data != null) {
-        final list = response.data as List;
-        return list.map((json) => ProductionBatch.fromJson(json)).toList();
-      }
-      return [];
-    } on DioException catch (e) {
-      throw ApiException.fromDioException(e);
-    }
-  }
-
   /// Get daily production report
   Future<DailyProductionReport?> getDailyReport(DateTime date) async {
     try {
