@@ -225,6 +225,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 label: 'Bekleyen',
                 value: '${dashboard.totalBatchesWaiting}',
                 color: Colors.orange,
+                onTap: () => context.push('/batches?status=0'),
               ),
             ),
             const SizedBox(width: 12),
@@ -234,6 +235,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 label: 'Üretimde',
                 value: '${dashboard.totalBatchesInProduction}',
                 color: Colors.blue,
+                onTap: () => context.push('/batches?status=1'),
               ),
             ),
           ],
@@ -247,6 +249,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 label: 'Teslime Hazır',
                 value: '${dashboard.totalBatchesReadyForDelivery}',
                 color: Colors.purple,
+                onTap: () => context.push('/batches?status=3'),
               ),
             ),
             const SizedBox(width: 12),
@@ -256,6 +259,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 label: 'Toplam Müşteri',
                 value: '${dashboard.totalCustomers}',
                 color: Colors.teal,
+                onTap: () => context.push('/customers'),
               ),
             ),
           ],
@@ -426,12 +430,14 @@ class _StatCard extends StatelessWidget {
   final String label;
   final String value;
   final Color color;
+  final VoidCallback? onTap;
 
   const _StatCard({
     required this.icon,
     required this.label,
     required this.value,
     required this.color,
+    this.onTap,
   });
 
   @override
@@ -439,39 +445,43 @@ class _StatCard extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, color: color, size: 24),
               ),
-              child: Icon(icon, color: color, size: 24),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    value,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      value,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
-                  Text(
-                    label,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                    Text(
+                      label,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

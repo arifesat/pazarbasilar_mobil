@@ -11,7 +11,12 @@ import '../../widgets/status_badge.dart';
 
 /// Batch list screen
 class BatchListScreen extends StatefulWidget {
-  const BatchListScreen({super.key});
+  final int? initialStatus;
+
+  const BatchListScreen({
+    super.key,
+    this.initialStatus,
+  });
 
   @override
   State<BatchListScreen> createState() => _BatchListScreenState();
@@ -24,6 +29,7 @@ class _BatchListScreenState extends State<BatchListScreen> {
   @override
   void initState() {
     super.initState();
+    context.read<BatchProvider>().setStatusFilter(widget.initialStatus);
     _loadData();
   }
 

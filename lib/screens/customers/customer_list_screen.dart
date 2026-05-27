@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/customer_provider.dart';
 import '../../widgets/common/loading_widget.dart';
 import '../../widgets/common/error_widget.dart';
@@ -114,6 +115,19 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
                 );
               },
             ),
+          );
+        },
+      ),
+      floatingActionButton: Consumer<AuthProvider>(
+        builder: (context, authProvider, _) {
+          if (!(authProvider.user?.isAdmin ?? false)) {
+            return const SizedBox.shrink();
+          }
+
+          return FloatingActionButton.extended(
+            onPressed: () => context.push('/customers/create'),
+            icon: const Icon(Icons.person_add_alt_1),
+            label: const Text('Yeni Müşteri'),
           );
         },
       ),

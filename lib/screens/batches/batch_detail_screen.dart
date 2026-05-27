@@ -11,6 +11,7 @@ import '../../widgets/common/app_back_handler.dart';
 import '../../widgets/status_badge.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/utils/validators.dart';
 import '../payments/payment_create_sheet.dart';
 
 /// Batch detail screen with status history
@@ -641,18 +642,25 @@ class _StatusUpdateSheet extends StatefulWidget {
 }
 
 class _StatusUpdateSheetState extends State<_StatusUpdateSheet> {
-  int? _selectedStatus;
-  final _notesController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  final _forwardNotesController = TextEditingController();
+  final _reasonController = TextEditingController();
 
   @override
   void dispose() {
-    _notesController.dispose();
+    _forwardNotesController.dispose();
+    _reasonController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final currentName =
+        AppConstants.batchStatusNames[widget.currentStatus] ?? 'Bilinmiyor';
+    final forwardStatus = _getForwardStatus(widget.currentStatus);
+    final backwardStatus = _getBackwardStatus(widget.currentStatus);
+    final canCancel = widget.currentStatus == 0;
 
     return Padding(
       padding: EdgeInsets.only(
@@ -670,86 +678,137 @@ class _StatusUpdateSheetState extends State<_StatusUpdateSheet> {
                 fontWeight: FontWeight.bold,
               ),
             ),
-            const SizedBox(height: 16),
             Text(
-              'Yeni durum seçin:',
+              'Mevcut durum: $currentName',
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: 12),
-
-            // Status options
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: AppConstants.batchStatusNames.entries.map((entry) {
-                final isSelected = _selectedStatus == entry.key;
-                final isCurrent = widget.currentStatus == entry.key;
-                final color = AppTheme.getBatchStatusColor(entry.key);
-
-                return ChoiceChip(
-                  label: Text(entry.value),
-                  selected: isSelected,
-                  selectedColor: color.withValues(alpha: 0.3),
-                  labelStyle: TextStyle(
-                    color: isSelected ? color : null,
-                    fontWeight: isSelected ? FontWeight.bold : null,
-                  ),
-                  avatar: isCurrent
-                      ? Icon(Icons.check_circle, size: 18, color: color)
-                      : null,
-                  onSelected: (_) {
-                    setState(() {
-                      _selectedStatus = entry.key;
-                    });
-                  },
-                );
-              }).toList(),
-            ),
-
-            const SizedBox(height: 16),
-
-            // Notes field
-            TextField(
-              controller: _notesController,
-              decoration: const InputDecoration(
-                labelText: 'Not (opsiyonel)',
-                hintText: 'Durum değişikliği hakkında not ekleyin',
-              ),
-              maxLines: 2,
-            ),
-
-            const SizedBox(height: 24),
-
-            // Action buttons
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
+            Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (forwardStatus != null) ...[
+                    FilledButton.icon(
+                      onPressed: () {
+                        widget.onStatusSelected(
+                          forwardStatus,
+                          _forwardNotesController.text.trim().isEmpty
+                              ? null
+                              : _forwardNotesController.text.trim(),
+                        );
+                      },
+                      icon: const Icon(Icons.arrow_forward),
+                      label: Text(
+                        'Sonraki Adıma Geçir (${AppConstants.batchStatusNames[forwardStatus]})',
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _forwardNotesController,
+                      decoration: const InputDecoration(
+                        labelText: 'Not (opsiyonel)',
+                        hintText: 'İleri geçiş için not ekleyin',
+                      ),
+                      maxLines: 2,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  if (backwardStatus != null) ...[
+                    OutlinedButton.icon(
+                      onPressed: () => _submitRequiredReason(backwardStatus),
+                      icon: const Icon(Icons.undo),
+                      label: Text(
+                        'Geri Al (${AppConstants.batchStatusNames[backwardStatus]})',
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _reasonController,
+                      decoration: const InputDecoration(
+                        labelText: 'Geri alma sebebi *',
+                      ),
+                      validator: (value) => Validators.required(
+                        value,
+                        'Geri alma sebebi',
+                      ),
+                      maxLines: 2,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  if (canCancel) ...[
+                    FilledButton.icon(
+                      onPressed: () => _submitRequiredReason(5),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: theme.colorScheme.error,
+                        foregroundColor: theme.colorScheme.onError,
+                      ),
+                      icon: const Icon(Icons.cancel),
+                      label: const Text('Partiyi İptal Et'),
+                    ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _reasonController,
+                      decoration: const InputDecoration(
+                        labelText: 'İptal sebebi *',
+                      ),
+                      validator: (value) =>
+                          Validators.required(value, 'İptal sebebi'),
+                      maxLines: 2,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  if (forwardStatus == null &&
+                      backwardStatus == null &&
+                      !canCancel)
+                    Text(
+                      'Bu durum için mobilde yapılabilecek bir geçiş yok.',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.outline,
+                      ),
+                    ),
+                  const SizedBox(height: 8),
+                  OutlinedButton(
                     onPressed: () => Navigator.pop(context),
-                    child: const Text('İptal'),
+                    child: const Text('Kapat'),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: _selectedStatus != null
-                        ? () {
-                            widget.onStatusSelected(
-                              _selectedStatus!,
-                              _notesController.text.isNotEmpty
-                                  ? _notesController.text
-                                  : null,
-                            );
-                          }
-                        : null,
-                    child: const Text('Güncelle'),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),
       ),
     );
+  }
+
+  int? _getForwardStatus(int status) {
+    switch (status) {
+      case 2:
+        return 3;
+      case 3:
+        return 4;
+      default:
+        return null;
+    }
+  }
+
+  int? _getBackwardStatus(int status) {
+    switch (status) {
+      case 1:
+        return 0;
+      case 2:
+        return 1;
+      case 3:
+        return 2;
+      case 4:
+        return 3;
+      default:
+        return null;
+    }
+  }
+
+  void _submitRequiredReason(int status) {
+    if (!_formKey.currentState!.validate()) return;
+    widget.onStatusSelected(status, _reasonController.text.trim());
   }
 }

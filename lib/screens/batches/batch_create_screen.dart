@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/batch_provider.dart';
 import '../../providers/customer_provider.dart';
 import '../../data/models/customer.dart';
@@ -290,6 +291,27 @@ class _BatchCreateScreenState extends State<BatchCreateScreen> {
                               ),
                             ),
                           ],
+                          const SizedBox(height: 8),
+                          Consumer<AuthProvider>(
+                            builder: (context, authProvider, _) {
+                              if (!(authProvider.user?.isAdmin ?? false)) {
+                                return const SizedBox.shrink();
+                              }
+
+                              return OutlinedButton.icon(
+                                onPressed: () async {
+                                  final created = await context.push<Customer>(
+                                    '/customers/create',
+                                  );
+                                  if (created != null && mounted) {
+                                    _selectCustomer(created);
+                                  }
+                                },
+                                icon: const Icon(Icons.person_add_alt_1),
+                                label: const Text('Yeni Müşteri Oluştur'),
+                              );
+                            },
+                          ),
                         ],
                       ],
                     ),

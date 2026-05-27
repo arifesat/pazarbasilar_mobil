@@ -18,6 +18,12 @@ class _ProductionCreateScreenState extends State<ProductionCreateScreen> {
   final Set<int> _selectedBatchIds = {};
   final _notesController = TextEditingController();
 
+  List<int> _eligibleBatchIds(ProductionProvider provider) => provider
+      .waitingBatches
+      .where((b) => b.status == 0)
+      .map((b) => b.id)
+      .toList();
+
   @override
   void initState() {
     super.initState();
@@ -34,8 +40,9 @@ class _ProductionCreateScreenState extends State<ProductionCreateScreen> {
 
   double get _selectedTotalKg {
     final provider = context.read<ProductionProvider>();
+    final eligibleIds = _eligibleBatchIds(provider).toSet();
     return provider.waitingBatches
-        .where((b) => _selectedBatchIds.contains(b.id))
+        .where((b) => eligibleIds.contains(b.id) && _selectedBatchIds.contains(b.id))
         .fold(0.0, (sum, b) => sum + b.oliveWeightKg);
   }
 
@@ -43,8 +50,20 @@ class _ProductionCreateScreenState extends State<ProductionCreateScreen> {
     if (_selectedBatchIds.isEmpty) return;
 
     final provider = context.read<ProductionProvider>();
+    final eligibleIds = _eligibleBatchIds(provider).toSet();
+    final selectedEligibleIds = _selectedBatchIds
+        .where((id) => eligibleIds.contains(id))
+        .toList();
+
+    if (selectedEligibleIds.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Üretime uygun parti seçilmedi')),
+      );
+      return;
+    }
+
     final production = await provider.createProduction(
-      _selectedBatchIds.toList(),
+      selectedEligibleIds,
       notes: _notesController.text.isNotEmpty ? _notesController.text : null,
     );
 
@@ -84,11 +103,14 @@ class _ProductionCreateScreenState extends State<ProductionCreateScreen> {
         ),
       body: Consumer<ProductionProvider>(
         builder: (context, provider, _) {
-          if (provider.isLoading && provider.waitingBatches.isEmpty) {
+          final eligibleBatches =
+              provider.waitingBatches.where((b) => b.status == 0).toList();
+
+          if (provider.isLoading && eligibleBatches.isEmpty) {
             return const LoadingWidget(message: 'Bekleyen partiler yükleniyor...');
           }
 
-          if (provider.waitingBatches.isEmpty) {
+          if (eligibleBatches.isEmpty) {
             return Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -179,9 +201,9 @@ class _ProductionCreateScreenState extends State<ProductionCreateScreen> {
               Expanded(
                 child: ListView.builder(
                   padding: const EdgeInsets.symmetric(vertical: 8),
-                  itemCount: provider.waitingBatches.length,
+                  itemCount: eligibleBatches.length,
                   itemBuilder: (context, index) {
-                    final batch = provider.waitingBatches[index];
+                    final batch = eligibleBatches[index];
                     final isSelected = _selectedBatchIds.contains(batch.id);
 
                     return Card(

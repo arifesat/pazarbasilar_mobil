@@ -5,6 +5,7 @@ import '../../screens/auth/login_screen.dart';
 import '../../screens/home/dashboard_screen.dart';
 import '../../screens/customers/customer_list_screen.dart';
 import '../../screens/customers/customer_detail_screen.dart';
+import '../../screens/customers/customer_create_screen.dart';
 import '../../screens/batches/batch_list_screen.dart';
 import '../../screens/batches/batch_detail_screen.dart';
 import '../../screens/batches/batch_create_screen.dart';
@@ -60,6 +61,11 @@ class AppRouter {
           builder: (context, state) => const CustomerListScreen(),
           routes: [
             GoRoute(
+              path: 'create',
+              name: 'customer-create',
+              builder: (context, state) => const CustomerCreateScreen(),
+            ),
+            GoRoute(
               path: ':id',
               name: 'customer-detail',
               builder: (context, state) {
@@ -74,7 +80,10 @@ class AppRouter {
         GoRoute(
           path: '/batches',
           name: 'batches',
-          builder: (context, state) => const BatchListScreen(),
+          builder: (context, state) {
+            final status = int.tryParse(state.uri.queryParameters['status'] ?? '');
+            return BatchListScreen(initialStatus: status);
+          },
           routes: [
             GoRoute(
               path: 'create',

@@ -3,6 +3,11 @@ import '../data/models/customer.dart';
 import '../data/services/api_service.dart';
 import '../data/services/customer_service.dart';
 
+String _trLower(String value) => value
+    .replaceAll('İ', 'i')
+    .replaceAll('I', 'ı')
+    .toLowerCase();
+
 /// Customer state provider
 class CustomerProvider extends ChangeNotifier {
   final ApiService _apiService;
@@ -24,11 +29,11 @@ class CustomerProvider extends ChangeNotifier {
   /// Filtered customers based on search
   List<Customer> get filteredCustomers {
     if (_searchQuery.isEmpty) return _customers;
-    final query = _searchQuery.toLowerCase();
+    final query = _trLower(_searchQuery);
     return _customers.where((c) {
-      return c.fullName.toLowerCase().contains(query) ||
-          c.tcKimlik.contains(query) ||
-          c.phone.contains(query);
+      return _trLower(c.fullName).contains(query) ||
+          _trLower(c.tcKimlik).contains(query) ||
+          _trLower(c.phone).contains(query);
     }).toList();
   }
 
